@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid'
-import { minioClient, uploadFile, makeFilePublic, getPublicFileUrl, deleteFile } from '@/lib/minio'
+import { minioClient, uploadFile, deleteFile } from '@/lib/minio'
+import { getFileUrl } from '@/lib/file-url'
 import { queueFileDeletion } from '@/lib/background-tasks'
 import logger from '@/lib/logger'
 import fs from 'fs'
@@ -65,7 +66,7 @@ export async function uploadTempImage({
     return {
       tempFilename,
       coverImageKey: tempFilename,
-      coverImage: getPublicFileUrl(bucketName, tempFilename),
+      coverImage: getFileUrl(tempFilename),
     }
   } catch (error) {
     logger.error('Error in temporary image upload', {
@@ -124,11 +125,6 @@ export async function moveToFinalLocation({
     })
     logger.info('File uploaded to final location')
 
-    // Make the new file public
-    logger.info('Making file public')
-    await makeFilePublic(bucketName, finalFilename)
-    logger.info('File made public')
-
     // Delete the temporary file
     logger.info('Deleting temporary file')
     await deleteFile(bucketName, tempFilename)
@@ -142,7 +138,7 @@ export async function moveToFinalLocation({
 
     return {
       coverImageKey: finalFilename,
-      coverImage: getPublicFileUrl(bucketName, finalFilename),
+      coverImage: getFileUrl(finalFilename),
     }
   } catch (error) {
     logger.error('Error in move to final location', {
@@ -155,7 +151,7 @@ export async function moveToFinalLocation({
     // If processing fails, we'll keep using the temporary file
     return {
       coverImageKey: tempFilename,
-      coverImage: getPublicFileUrl(bucketName, tempFilename),
+      coverImage: getFileUrl(tempFilename),
     }
   }
 }
@@ -188,11 +184,7 @@ export async function processAndUploadImage(imagePath: string) {
       'Processed-Size': processedBuffer.length.toString(),
     })
 
-    // Make the file publicly accessible
-    await makeFilePublic(bucketName, filename)
-
-    // Get the public URL
-    const fileUrl = getPublicFileUrl(bucketName, filename)
+    const fileUrl = getFileUrl(filename)
 
     processLogger.info('Image processed and uploaded successfully', {
       originalSize: buffer.length,

@@ -2,6 +2,7 @@ import { Metadata } from 'next'
 import { genPageMetadata } from '../seo'
 import connectToDatabase from '@/lib/mongodb'
 import ResumeModel from '@/models/resume'
+import { replaceOldAddresses } from '@/lib/file-url'
 import ResumeViewer from './ResumeViewer'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +20,7 @@ export default async function ResumePage() {
 
   const resume = resumeDoc
     ? {
-        fileUrl: resumeDoc.fileUrl as string,
+        fileUrl: replaceOldAddresses(resumeDoc.fileUrl as string),
         uploadedAt: resumeDoc.uploadedAt as number,
       }
     : null

@@ -126,6 +126,9 @@ interface ApiResponse<T> {
 3. Move image from temp to final location
 4. Update entity with final image URL
 
+The bucket is private. `/api/files/<key>` serves its files (`lib/file-url.ts` lists the folders visitors may read); addresses of
+the old MinIO in the database are replaced when records are read.
+
 #### Form Handling Pattern
 ```typescript
 const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
@@ -154,6 +157,7 @@ MONGODB_URI=mongodb://localhost:27017/portfolio
 # MinIO Configuration
 MINIO_ENDPOINT=your-minio-endpoint
 MINIO_PORT=9000
+MINIO_USE_SSL=false
 MINIO_KEY=your-access-key
 MINIO_SECRET=your-secret-key
 MINIO_IMAGE_BUCKET=your-bucket-name

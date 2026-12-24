@@ -18,7 +18,9 @@ export default function ResumeViewer({ fileUrl, uploadedAt }: ResumeViewerProps)
     return () => window.removeEventListener('resize', checkMobile)
   }, [])
 
-  const googleDocsUrl = `https://docs.google.com/gview?url=${encodeURIComponent(fileUrl)}&embedded=true`
+  // Google needs the full address
+  const googleDocsUrl = () =>
+    `https://docs.google.com/gview?url=${encodeURIComponent(new URL(fileUrl, window.location.origin).href)}&embedded=true`
 
   return (
     <div>
@@ -45,7 +47,7 @@ export default function ResumeViewer({ fileUrl, uploadedAt }: ResumeViewerProps)
 
       <div className="overflow-hidden rounded-lg border bg-card">
         <iframe
-          src={isMobile ? googleDocsUrl : fileUrl}
+          src={isMobile ? googleDocsUrl() : fileUrl}
           className="w-full"
           style={{ height: 'calc(100vh - 200px)', minHeight: '600px' }}
           title="Resume"

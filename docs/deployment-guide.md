@@ -131,6 +131,7 @@ REDIS_PORT=6379
 # MinIO (S3-Compatible Storage)
 MINIO_ENDPOINT=your-minio-endpoint
 MINIO_PORT=9000
+MINIO_USE_SSL=false
 MINIO_KEY=your-access-key
 MINIO_SECRET=your-secret-key
 MINIO_IMAGE_BUCKET=your-bucket-name

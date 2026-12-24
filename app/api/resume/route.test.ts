@@ -6,16 +6,12 @@ const {
   mockSave,
   mockGetCurrentUser,
   mockUploadFile,
-  mockMakeFilePublic,
-  mockGetPublicFileUrl,
   mockDeleteFile,
 } = vi.hoisted(() => ({
   mockFindOne: vi.fn(),
   mockSave: vi.fn(),
   mockGetCurrentUser: vi.fn(),
   mockUploadFile: vi.fn(),
-  mockMakeFilePublic: vi.fn(),
-  mockGetPublicFileUrl: vi.fn(),
   mockDeleteFile: vi.fn(),
 }))
 
@@ -44,8 +40,6 @@ vi.mock('@/lib/auth/helpers', () => ({
 
 vi.mock('@/lib/minio', () => ({
   uploadFile: mockUploadFile,
-  makeFilePublic: mockMakeFilePublic,
-  getPublicFileUrl: mockGetPublicFileUrl,
   deleteFile: mockDeleteFile,
 }))
 
@@ -127,8 +121,6 @@ describe('POST /api/resume', () => {
     mockSave.mockReset()
     mockGetCurrentUser.mockReset()
     mockUploadFile.mockReset()
-    mockMakeFilePublic.mockReset()
-    mockGetPublicFileUrl.mockReset()
     mockDeleteFile.mockReset()
   })
 
@@ -176,8 +168,6 @@ describe('POST /api/resume', () => {
   it('uploads and creates new resume when none exists', async () => {
     mockGetCurrentUser.mockResolvedValueOnce({ id: 'u1', role: 'admin' })
     mockUploadFile.mockResolvedValueOnce(undefined)
-    mockMakeFilePublic.mockResolvedValueOnce(undefined)
-    mockGetPublicFileUrl.mockReturnValueOnce('http://minio/resume.pdf')
     mockFindOne
       .mockResolvedValueOnce(null) // existingResume check
       .mockReturnValueOnce({ lean: vi.fn().mockResolvedValue(fakeResume) }) // final fetch
@@ -192,8 +182,6 @@ describe('POST /api/resume', () => {
   it('updates existing resume and deletes old file', async () => {
     mockGetCurrentUser.mockResolvedValueOnce({ id: 'u1', role: 'admin' })
     mockUploadFile.mockResolvedValueOnce(undefined)
-    mockMakeFilePublic.mockResolvedValueOnce(undefined)
-    mockGetPublicFileUrl.mockReturnValueOnce('http://minio/resume_new.pdf')
 
     const existingDoc = {
       fileName: 'old.pdf',
