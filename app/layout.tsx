@@ -1,4 +1,4 @@
-import { Inter, Poppins, JetBrains_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import siteMetadata from '@/data/siteMetadata'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Metadata } from 'next'
@@ -16,27 +16,31 @@ import { CursorGlow } from '@/components/fx/cursor-glow'
 import { CommandPalette } from '@/components/command-palette'
 
 // Load Inter font
-const inter = Inter({
-  subsets: ['latin'],
+const inter = localFont({
+  src: './fonts/inter-latin.woff2',
   display: 'swap',
   variable: '--font-inter',
-  weight: ['400', '500', '600', '700'],
+  weight: '400 700',
 })
 
 // Load Poppins font
-const poppins = Poppins({
-  subsets: ['latin'],
+const poppins = localFont({
+  src: [
+    { path: './fonts/poppins-latin-500.woff2', weight: '500' },
+    { path: './fonts/poppins-latin-600.woff2', weight: '600' },
+    { path: './fonts/poppins-latin-700.woff2', weight: '700' },
+  ],
   display: 'swap',
   variable: '--font-poppins',
-  weight: ['500', '600', '700'],
 })
 
 // Load JetBrains Mono for terminal aesthetics
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
+const jetbrainsMono = localFont({
+  src: './fonts/jetbrains-mono-latin.woff2',
   display: 'swap',
   variable: '--font-jetbrains',
-  weight: ['400', '700'],
+  weight: '400 700',
+  adjustFontFallback: false,
 })
 
 export const metadata: Metadata = {
