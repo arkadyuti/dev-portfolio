@@ -5,7 +5,7 @@
  *  - uploadTempImage: filename generation, upload call, returned URLs
  *  - moveToFinalLocation: final filename generation, happy path ordering,
  *    old-image queue, error fallback returning temp URL
- *  - processAndUploadImage: reads file, processes it, uploads and makes public
+ *  - processAndUploadImage: reads file, processes it, uploads
  *
  * Untestable without real binaries / filesystem / network:
  *  - actual MinIO I/O (mocked)
@@ -14,6 +14,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { getFileUrl } from '@/lib/file-url'
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -24,18 +25,12 @@ vi.mock('uuid', () => ({ v4: vi.fn().mockReturnValue('test-uuid-1234') }))
 
 // minio module functions used by image-upload
 const mockUploadFile = vi.fn()
-const mockMakeFilePublic = vi.fn()
-const mockGetPublicFileUrl = vi.fn(
-  (bucket: string, file: string) => `https://minio.test.local/${bucket}/${file}`
-)
 const mockDeleteFile = vi.fn()
 const mockGetObject = vi.fn()
 const mockMinioClient = vi.fn().mockReturnValue({ getObject: mockGetObject })
 
 vi.mock('@/lib/minio', () => ({
   uploadFile: mockUploadFile,
-  makeFilePublic: mockMakeFilePublic,
-  getPublicFileUrl: mockGetPublicFileUrl,
   deleteFile: mockDeleteFile,
   minioClient: mockMinioClient,
 }))
@@ -101,7 +96,7 @@ describe('uploadTempImage', () => {
     expect(result.coverImageKey).toBe(result.tempFilename)
   })
 
-  it('coverImage is the public URL for the temp file', async () => {
+  it('coverImage is the address of the temp file', async () => {
     const { uploadTempImage } = await import('@/lib/image-upload')
     const file = makeFile('photo.png', 'data')
 
@@ -111,10 +106,9 @@ describe('uploadTempImage', () => {
       tempImagesPath: 'uploads/temp',
     })
 
-    // Expected: mock getPublicFileUrl returns `https://minio.test.local/<bucket>/<file>`.
     // uuid is mocked to 'test-uuid-1234', so tempFilename is predictable.
     expect(result.coverImage).toBe(
-      'https://minio.test.local/portfolio/uploads/temp/temp_test-uuid-1234_cover-image.png'
+      '/api/files/uploads/temp/temp_test-uuid-1234_cover-image.png'
     )
   })
 
@@ -159,7 +153,6 @@ describe('moveToFinalLocation', () => {
       })()
     )
     mockUploadFile.mockResolvedValue(undefined)
-    mockMakeFilePublic.mockResolvedValue('https://public-url')
     mockDeleteFile.mockResolvedValue(undefined)
   })
 
@@ -191,16 +184,12 @@ describe('moveToFinalLocation', () => {
     expect(ts).toBeLessThanOrEqual(after)
   })
 
-  it('uploads final file, makes it public, deletes temp file (in that order)', async () => {
+  it('uploads final file, deletes temp file (in that order)', async () => {
     const { moveToFinalLocation } = await import('@/lib/image-upload')
     const calls: string[] = []
 
     mockUploadFile.mockImplementation(async () => {
       calls.push('upload')
-    })
-    mockMakeFilePublic.mockImplementation(async () => {
-      calls.push('makePublic')
-      return 'url'
     })
     mockDeleteFile.mockImplementation(async () => {
       calls.push('delete')
@@ -214,7 +203,7 @@ describe('moveToFinalLocation', () => {
       file: makeFile('f.jpg', 'd'),
     })
 
-    expect(calls).toEqual(['upload', 'makePublic', 'delete'])
+    expect(calls).toEqual(['upload', 'delete'])
   })
 
   it('queues old image for deletion when oldImageKey differs from final', async () => {
@@ -263,11 +252,11 @@ describe('moveToFinalLocation', () => {
 
     expect(result.coverImageKey).toBe('tmp/temp_uuid_cover-image.jpg')
     expect(result.coverImage).toBe(
-      mockGetPublicFileUrl('portfolio', 'tmp/temp_uuid_cover-image.jpg')
+      getFileUrl('tmp/temp_uuid_cover-image.jpg')
     )
   })
 
-  it('coverImage equals public URL of the final filename on success', async () => {
+  it('coverImage equals the address of the final filename on success', async () => {
     const { moveToFinalLocation } = await import('@/lib/image-upload')
 
     const result = await moveToFinalLocation({
@@ -279,7 +268,7 @@ describe('moveToFinalLocation', () => {
     })
 
     expect(result.coverImage).toBe(
-      mockGetPublicFileUrl('portfolio', result.coverImageKey)
+      getFileUrl(result.coverImageKey)
     )
   })
 })
@@ -293,10 +282,9 @@ describe('processAndUploadImage', () => {
     mockReadFileSync.mockReturnValue(Buffer.from('raw-image-data'))
     mockProcessImage.mockImplementation(async (buf: Buffer) => buf)
     mockUploadFile.mockResolvedValue(undefined)
-    mockMakeFilePublic.mockResolvedValue('https://public-url')
   })
 
-  it('reads the file, processes it, uploads to MinIO and returns public URL', async () => {
+  it('reads the file, processes it, uploads to MinIO and returns its address', async () => {
     const { processAndUploadImage } = await import('@/lib/image-upload')
 
     const url = await processAndUploadImage('/some/path/photo.jpg')
@@ -304,7 +292,6 @@ describe('processAndUploadImage', () => {
     expect(mockReadFileSync).toHaveBeenCalledWith('/some/path/photo.jpg')
     expect(mockProcessImage).toHaveBeenCalled()
     expect(mockUploadFile).toHaveBeenCalled()
-    expect(mockMakeFilePublic).toHaveBeenCalled()
     expect(url).toContain('photo.jpg')
   })
 
@@ -328,8 +315,6 @@ describe('processAndUploadImage', () => {
     vi.mock('uuid', () => ({ v4: vi.fn().mockReturnValue('test-uuid-1234') }))
     vi.mock('@/lib/minio', () => ({
       uploadFile: mockUploadFile,
-      makeFilePublic: mockMakeFilePublic,
-      getPublicFileUrl: mockGetPublicFileUrl,
       deleteFile: mockDeleteFile,
       minioClient: mockMinioClient,
     }))

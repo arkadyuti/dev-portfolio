@@ -56,6 +56,7 @@ MONGODB_URI=mongodb://localhost:27017/portfolio
 # MinIO
 MINIO_ENDPOINT=your-minio-endpoint
 MINIO_PORT=9000
+MINIO_USE_SSL=false
 MINIO_KEY=your-access-key
 MINIO_SECRET=your-secret-key
 MINIO_BUCKET=your-bucket-name
@@ -231,7 +232,7 @@ Built with shadcn/ui:
 
 - Bucket: Configured via `MINIO_BUCKET`
 - Directories: `blog-images/`, `project-images/`, `temp/`
-- Public access URLs generated automatically
+- The bucket is private; `/api/files/<key>` serves its files
 
 ## SEO Features
 

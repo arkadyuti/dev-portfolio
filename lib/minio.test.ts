@@ -21,8 +21,6 @@ let mockClientInstance: {
   putObject: ReturnType<typeof vi.fn>
   presignedGetObject: ReturnType<typeof vi.fn>
   removeObject: ReturnType<typeof vi.fn>
-  getBucketPolicy: ReturnType<typeof vi.fn>
-  setBucketPolicy: ReturnType<typeof vi.fn>
   getObject: ReturnType<typeof vi.fn>
 }
 
@@ -33,8 +31,6 @@ function makeMockClient() {
     putObject: vi.fn(),
     presignedGetObject: vi.fn(),
     removeObject: vi.fn(),
-    getBucketPolicy: vi.fn(),
-    setBucketPolicy: vi.fn(),
     getObject: vi.fn(),
   }
 }
@@ -59,35 +55,6 @@ afterEach(() => {
   // Guard: some tests delete MINIO_ENDPOINT to exercise the unconfigured path.
   // Restore it unconditionally so a throw mid-test can't leak into later tests.
   process.env.MINIO_ENDPOINT = 'minio.test.local'
-})
-
-// ---------------------------------------------------------------------------
-// getPublicFileUrl — pure, no singleton involved
-// ---------------------------------------------------------------------------
-describe('getPublicFileUrl', () => {
-  it('builds https URL by default when MINIO_PUBLIC_PROTOCOL is unset', async () => {
-    delete process.env.MINIO_PUBLIC_PROTOCOL
-    const { getPublicFileUrl } = await import('@/lib/minio')
-    // MINIO_ENDPOINT is set by test/setup.ts → 'minio.test.local'
-    expect(getPublicFileUrl('portfolio', 'images/photo.jpg')).toBe(
-      'https://minio.test.local/portfolio/images/photo.jpg'
-    )
-  })
-
-  it('respects MINIO_PUBLIC_PROTOCOL override', async () => {
-    process.env.MINIO_PUBLIC_PROTOCOL = 'http'
-    const { getPublicFileUrl } = await import('@/lib/minio')
-    const url = getPublicFileUrl('portfolio', 'images/photo.jpg')
-    delete process.env.MINIO_PUBLIC_PROTOCOL
-    expect(url).toBe('http://minio.test.local/portfolio/images/photo.jpg')
-  })
-
-  it('includes bucket and fileName path segments', async () => {
-    const { getPublicFileUrl } = await import('@/lib/minio')
-    expect(getPublicFileUrl('my-bucket', 'path/to/file.png')).toContain(
-      '/my-bucket/path/to/file.png'
-    )
-  })
 })
 
 // ---------------------------------------------------------------------------
@@ -298,151 +265,5 @@ describe('deleteFile', () => {
     const { deleteFile } = await import('@/lib/minio')
 
     await expect(deleteFile('portfolio', 'file.jpg')).rejects.toBe(err)
-  })
-})
-
-// ---------------------------------------------------------------------------
-// makeFilePublic — new policy branch (NoSuchBucketPolicy)
-// ---------------------------------------------------------------------------
-describe('makeFilePublic — new policy (NoSuchBucketPolicy)', () => {
-  it('creates a fresh policy and adds resource when no existing policy', async () => {
-    const noPolicyErr = Object.assign(new Error('no policy'), {
-      code: 'NoSuchBucketPolicy',
-    })
-    mockClientInstance.getBucketPolicy.mockRejectedValue(noPolicyErr)
-    mockClientInstance.setBucketPolicy.mockResolvedValue(undefined)
-    const { makeFilePublic } = await import('@/lib/minio')
-
-    const url = await makeFilePublic('portfolio', 'images/photo.jpg')
-
-    expect(mockClientInstance.setBucketPolicy).toHaveBeenCalledTimes(1)
-    const [calledBucket, policyJson] = mockClientInstance.setBucketPolicy.mock.calls[0]
-    expect(calledBucket).toBe('portfolio')
-
-    const policy = JSON.parse(policyJson)
-    expect(policy.Version).toBe('2012-10-17')
-    expect(policy.Statement).toHaveLength(1)
-    const stmt = policy.Statement[0]
-    expect(stmt.Effect).toBe('Allow')
-    expect(stmt.Principal.AWS).toContain('*')
-    expect(stmt.Action).toContain('s3:GetObject')
-    expect(stmt.Resource).toContain('arn:aws:s3:::portfolio/images/photo.jpg')
-    expect(url).toContain('portfolio/images/photo.jpg')
-  })
-})
-
-// ---------------------------------------------------------------------------
-// makeFilePublic — merge with existing policy
-// ---------------------------------------------------------------------------
-describe('makeFilePublic — merge with existing policy', () => {
-  it('appends resource to existing Allow/s3:GetObject statement', async () => {
-    const existingPolicy = {
-      Version: '2012-10-17',
-      Statement: [
-        {
-          Effect: 'Allow',
-          Principal: { AWS: ['*'] },
-          Action: ['s3:GetObject'],
-          Resource: ['arn:aws:s3:::portfolio/images/existing.jpg'],
-        },
-      ],
-    }
-    mockClientInstance.getBucketPolicy.mockResolvedValue(JSON.stringify(existingPolicy))
-    mockClientInstance.setBucketPolicy.mockResolvedValue(undefined)
-    const { makeFilePublic } = await import('@/lib/minio')
-
-    await makeFilePublic('portfolio', 'images/new.jpg')
-
-    const [, policyJson] = mockClientInstance.setBucketPolicy.mock.calls[0]
-    const policy = JSON.parse(policyJson)
-    expect(policy.Statement).toHaveLength(1)
-    const resources = policy.Statement[0].Resource
-    expect(resources).toContain('arn:aws:s3:::portfolio/images/existing.jpg')
-    expect(resources).toContain('arn:aws:s3:::portfolio/images/new.jpg')
-  })
-
-  it('does not duplicate a resource already in the policy', async () => {
-    const resource = 'arn:aws:s3:::portfolio/images/photo.jpg'
-    const existingPolicy = {
-      Version: '2012-10-17',
-      Statement: [
-        {
-          Effect: 'Allow',
-          Principal: { AWS: ['*'] },
-          Action: ['s3:GetObject'],
-          Resource: [resource],
-        },
-      ],
-    }
-    mockClientInstance.getBucketPolicy.mockResolvedValue(JSON.stringify(existingPolicy))
-    mockClientInstance.setBucketPolicy.mockResolvedValue(undefined)
-    const { makeFilePublic } = await import('@/lib/minio')
-
-    await makeFilePublic('portfolio', 'images/photo.jpg')
-
-    const [, policyJson] = mockClientInstance.setBucketPolicy.mock.calls[0]
-    const policy = JSON.parse(policyJson)
-    const resources = policy.Statement[0].Resource
-    expect(resources.filter((r: string) => r === resource)).toHaveLength(1)
-  })
-
-  it('creates a new Allow statement when existing policy has no matching statement', async () => {
-    const existingPolicy = {
-      Version: '2012-10-17',
-      Statement: [
-        {
-          Effect: 'Deny',
-          Principal: { AWS: ['*'] },
-          Action: ['s3:DeleteObject'],
-          Resource: ['arn:aws:s3:::portfolio/*'],
-        },
-      ],
-    }
-    mockClientInstance.getBucketPolicy.mockResolvedValue(JSON.stringify(existingPolicy))
-    mockClientInstance.setBucketPolicy.mockResolvedValue(undefined)
-    const { makeFilePublic } = await import('@/lib/minio')
-
-    await makeFilePublic('portfolio', 'images/photo.jpg')
-
-    const [, policyJson] = mockClientInstance.setBucketPolicy.mock.calls[0]
-    const policy = JSON.parse(policyJson)
-    expect(policy.Statement).toHaveLength(2)
-    const allowStmt = policy.Statement.find((s: { Effect: string }) => s.Effect === 'Allow')
-    expect(allowStmt).toBeDefined()
-    expect(allowStmt.Resource).toContain('arn:aws:s3:::portfolio/images/photo.jpg')
-  })
-
-  it('normalises string Resource to array before appending', async () => {
-    const existingPolicy = {
-      Version: '2012-10-17',
-      Statement: [
-        {
-          Effect: 'Allow',
-          Principal: { AWS: ['*'] },
-          Action: ['s3:GetObject'],
-          // deliberately a string, not an array
-          Resource: 'arn:aws:s3:::portfolio/images/old.jpg',
-        },
-      ],
-    }
-    mockClientInstance.getBucketPolicy.mockResolvedValue(JSON.stringify(existingPolicy))
-    mockClientInstance.setBucketPolicy.mockResolvedValue(undefined)
-    const { makeFilePublic } = await import('@/lib/minio')
-
-    await makeFilePublic('portfolio', 'images/new.jpg')
-
-    const [, policyJson] = mockClientInstance.setBucketPolicy.mock.calls[0]
-    const policy = JSON.parse(policyJson)
-    const resources = policy.Statement[0].Resource
-    expect(Array.isArray(resources)).toBe(true)
-    expect(resources).toContain('arn:aws:s3:::portfolio/images/new.jpg')
-  })
-
-  it('rethrows non-NoSuchBucketPolicy errors from getBucketPolicy', async () => {
-    const err = Object.assign(new Error('forbidden'), { code: 'AccessDenied' })
-    mockClientInstance.getBucketPolicy.mockRejectedValue(err)
-    const { makeFilePublic } = await import('@/lib/minio')
-
-    await expect(makeFilePublic('portfolio', 'file.jpg')).rejects.toBe(err)
   })
 })

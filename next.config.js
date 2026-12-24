@@ -12,7 +12,7 @@ const ContentSecurityPolicy = `
   media-src *.s3.amazonaws.com;
   connect-src * https://www.googletagmanager.com https://www.google-analytics.com;
   font-src 'self';
-  frame-src 'self' https://minio-api.3027622.siliconpin.com http://minio-api.3027622.siliconpin.com https://docs.google.com;
+  frame-src 'self' https://docs.google.com;
 `
 
 const securityHeaders = [
@@ -81,14 +81,6 @@ module.exports = () => {
           protocol: 'https',
           hostname: 'images.unsplash.com',
         },
-        {
-          protocol: 'http',
-          hostname: 'minio-api.3027622.siliconpin.com',
-        },
-        {
-          protocol: 'https',
-          hostname: 'minio-api.3027622.siliconpin.com',
-        },
       ],
       unoptimized,
     },
@@ -97,6 +89,11 @@ module.exports = () => {
         {
           source: '/(.*)',
           headers: securityHeaders,
+        },
+        {
+          // The resume page shows its PDF in a frame
+          source: '/api/files/:path*',
+          headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }],
         },
       ]
     },

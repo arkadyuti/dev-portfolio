@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { v4 as uuidv4 } from 'uuid'
-import { uploadFile, makeFilePublic, getPublicFileUrl } from '@/lib/minio'
+import { uploadFile } from '@/lib/minio'
+import { getFileUrl } from '@/lib/file-url'
+import { getCurrentUser } from '@/lib/auth/helpers'
 import { processImage } from '@/lib/image-utils'
 import { logger } from '@/lib/logger'
 
 export async function POST(request: NextRequest) {
   try {
+    // Require authentication — this route stores files
+    const user = await getCurrentUser()
+    if (!user) {
+      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 })
+    }
+
     const formData = await request.formData()
     const file = formData.get('file') as File
 
@@ -39,11 +47,7 @@ export async function POST(request: NextRequest) {
       'Processed-Size': processedBuffer.length.toString(),
     })
 
-    // Make the file publicly accessible
-    await makeFilePublic(bucketName, filename)
-
-    // Get the public URL
-    const fileUrl = getPublicFileUrl(bucketName, filename)
+    const fileUrl = getFileUrl(filename)
 
     return NextResponse.json(
       {

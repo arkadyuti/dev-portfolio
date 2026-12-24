@@ -110,12 +110,6 @@ export async function deleteFile(bucketName: string, fileName: string) {
   return await client.removeObject(bucketName, fileName)
 }
 
-export function getPublicFileUrl(bucketName: string, fileName: string): string {
-  // Public URLs always use HTTPS — the MinIO endpoint sits behind a reverse proxy
-  const publicProtocol = process.env.MINIO_PUBLIC_PROTOCOL || 'https'
-  return `${publicProtocol}://${process.env.MINIO_ENDPOINT}/${bucketName}/${fileName}`
-}
-
 // Types
 export interface UploadResult {
   fileName: string
@@ -130,89 +124,4 @@ export interface MinioConfig {
   useSSL: boolean
   accessKey: string
   secretKey: string
-}
-
-interface PolicyStatement {
-  Effect: string
-  Principal?: {
-    AWS: string[]
-  }
-  Action: string[]
-  Resource: string[]
-}
-
-interface BucketPolicy {
-  Version: string
-  Statement: PolicyStatement[]
-}
-
-// Set object policy to make specific file public
-export async function makeFilePublic(bucketName: string, fileName: string) {
-  const client = getMinioClient()
-
-  try {
-    // Get current bucket policy
-    let policy: BucketPolicy
-    try {
-      const policyJson = await client.getBucketPolicy(bucketName)
-      policy = JSON.parse(policyJson) as BucketPolicy
-    } catch (error: unknown) {
-      // If no policy exists, create a new one
-      if (
-        error &&
-        typeof error === 'object' &&
-        'code' in error &&
-        error.code === 'NoSuchBucketPolicy'
-      ) {
-        policy = {
-          Version: '2012-10-17',
-          Statement: [],
-        }
-      } else {
-        throw error
-      }
-    }
-
-    // Add or update statement for this specific file
-    const resource = `arn:aws:s3:::${bucketName}/${fileName}`
-
-    // Check if there's already a statement for public read access
-    let publicReadStatement = policy.Statement.find(
-      (s: PolicyStatement) =>
-        s.Effect === 'Allow' &&
-        s.Principal?.AWS?.includes('*') &&
-        s.Action?.includes('s3:GetObject')
-    )
-
-    if (!publicReadStatement) {
-      // Create a new statement for public read access
-      publicReadStatement = {
-        Effect: 'Allow',
-        Principal: {
-          AWS: ['*'],
-        },
-        Action: ['s3:GetObject'],
-        Resource: [],
-      }
-      policy.Statement.push(publicReadStatement)
-    }
-
-    // Ensure Resource is an array
-    if (typeof publicReadStatement.Resource === 'string') {
-      publicReadStatement.Resource = [publicReadStatement.Resource]
-    }
-
-    // Add the resource if it's not already in the list
-    if (!publicReadStatement.Resource.includes(resource)) {
-      publicReadStatement.Resource.push(resource)
-    }
-
-    await client.setBucketPolicy(bucketName, JSON.stringify(policy))
-
-    // Return the permanent public URL
-    return getPublicFileUrl(bucketName, fileName)
-  } catch (error) {
-    logger.error(`Failed to make file public: ${error}`)
-    throw error
-  }
 }

@@ -112,8 +112,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppressHydrationWarning
     >
       <head>
-        <link rel="preconnect" href="https://minio-api.3027622.siliconpin.com" />
-        <link rel="dns-prefetch" href="https://minio-api.3027622.siliconpin.com" />
         <link
           rel="apple-touch-icon"
           sizes="76x76"

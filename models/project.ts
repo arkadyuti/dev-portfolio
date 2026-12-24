@@ -1,5 +1,6 @@
 import mongoose, { Schema, models, Document, Model } from 'mongoose'
 import { z } from 'zod'
+import { replaceOldAddresses } from '@/lib/file-url'
 
 // Zod schema for project validation and transformation
 export const projectSchema = z.object({
@@ -42,7 +43,7 @@ export const transformToType = <T>(
   const data = 'toObject' in doc && typeof doc.toObject === 'function' ? doc.toObject() : doc
 
   try {
-    return schema.parse(data)
+    return replaceOldAddresses(schema.parse(data))
   } catch (error) {
     console.error('Schema validation error:', error)
     return null

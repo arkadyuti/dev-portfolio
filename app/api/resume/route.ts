@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { withDatabase } from '@/lib/api-middleware'
 import { getCurrentUser } from '@/lib/auth/helpers'
-import { uploadFile, makeFilePublic, getPublicFileUrl, deleteFile } from '@/lib/minio'
+import { uploadFile, deleteFile } from '@/lib/minio'
+import { getFileUrl } from '@/lib/file-url'
 import ResumeModel, { transformToResume } from '@/models/resume'
 import { v4 as uuidv4 } from 'uuid'
 import { logger } from '@/lib/logger'
@@ -78,9 +79,7 @@ async function postHandler(request: NextRequest) {
       'Upload-Date': new Date().toISOString(),
     })
 
-    // Make file public
-    await makeFilePublic(BUCKET_NAME, fileKey)
-    const fileUrl = getPublicFileUrl(BUCKET_NAME, fileKey)
+    const fileUrl = getFileUrl(fileKey)
 
     // Find existing resume for cleanup
     const existingResume = await ResumeModel.findOne({})
